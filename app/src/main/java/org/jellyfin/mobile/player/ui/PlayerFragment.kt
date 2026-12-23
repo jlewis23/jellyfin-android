@@ -444,10 +444,14 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
 
     override fun onDestroy() {
         super.onDestroy()
+        val playOptions = requireArguments().getParcelableCompat<PlayOptions>(Constants.EXTRA_MEDIA_PLAY_OPTIONS)
         with(requireActivity()) {
-            // Reset screen orientation
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            playerFullscreenHelper.disableFullscreen()
+            // The menu of a disc comes back after its titles and fills the screen, too. Turning it in between would only flicker.
+            if (playOptions?.isDiscTitle != true) {
+                // Reset screen orientation
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                playerFullscreenHelper.disableFullscreen()
+            }
             // Reset screen brightness
             window.brightness = BRIGHTNESS_OVERRIDE_NONE
         }
