@@ -54,6 +54,12 @@ class QueueManager(
     private var currentQueue: List<UUID> = emptyList()
     private var currentQueueIndex: Int = 0
 
+    /**
+     * Whether the menu of a disc image started the current playback session.
+     */
+    var isDiscTitle: Boolean = false
+        private set
+
     private var playbackRetries = 0
     private var lastPlaybackError = 0L
 
@@ -72,6 +78,7 @@ class QueueManager(
     suspend fun initializePlaybackQueue(playOptions: PlayOptions, preferences: PlayerWebPreferences? = null): PlayerException? {
         currentQueue = playOptions.ids
         currentQueueIndex = playOptions.startIndex
+        isDiscTitle = playOptions.isDiscTitle
         resetPlaybackFallback()
 
         val itemId = when {
@@ -173,6 +180,7 @@ class QueueManager(
             subtitleStreamIndex = subtitleStreamIndex,
             enableDirectPlay = enableDirectPlay,
             enableDirectStream = enableDirectStream,
+            isDiscTitle = isDiscTitle,
         ).onSuccess { jellyfinMediaSource ->
             // Ensure transcoding of the current element is stopped
             getCurrentMediaSourceOrNull()?.let { oldMediaSource ->

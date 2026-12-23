@@ -20,6 +20,9 @@ export class ExoPlayerPlugin {
         this._paused = true;
 
         this._nativePlayer = window['NativePlayer'];
+
+        // Settles the promise of playDiscTitle(), if one is waiting
+        this._onDiscTitleClosed = null;
     }
 
     async play(options) {
@@ -33,8 +36,43 @@ export class ExoPlayerPlugin {
         };
 
         this._paused = false;
-        this._nativePlayer.loadPlayer(JSON.stringify(options), JSON.stringify(preferences));
+        const isOpening = this._nativePlayer.loadPlayer(JSON.stringify(options), JSON.stringify(preferences));
         this.loading.hide();
+
+        if (options.isDiscTitle && !isOpening) {
+            // There is no player that could close
+            this.notifyClosed(null);
+        }
+    }
+
+    /**
+     * Plays a title of a disc image, which the disc's menu started.
+     * @param options As for play(), with exactly one item.
+     * @returns {Promise<{ positionTicks: number } | null>} Settles once the native player has closed: where the title
+     *     stopped, or null if it couldn't be played.
+     */
+    playDiscTitle(options) {
+        // The menu would wait forever for a title that nobody reports anymore
+        this.notifyClosed(null);
+
+        return new Promise((resolve, reject) => {
+            this._onDiscTitleClosed = resolve;
+            this.play({ ...options, isDiscTitle: true }).catch(reject);
+        });
+    }
+
+    /**
+     * Called by the native player when it has closed after playing a disc title. It stays silent for other videos,
+     * because those can open on top of a title that is still waiting to go on.
+     * @param {?number} positionTicks Where the title stopped, or null if nothing was played.
+     */
+    notifyClosed(positionTicks) {
+        const onDiscTitleClosed = this._onDiscTitleClosed;
+        this._onDiscTitleClosed = null;
+
+        if (onDiscTitleClosed) {
+            onDiscTitleClosed(positionTicks === null ? null : { positionTicks });
+        }
     }
 
     shuffle(item) {}

@@ -34,6 +34,7 @@ class MediaSourceResolver(private val apiClient: ApiClient) {
         autoOpenLiveStream: Boolean = true,
         enableDirectPlay: Boolean? = null,
         enableDirectStream: Boolean? = null,
+        isDiscTitle: Boolean = false,
     ): Result<RemoteJellyfinMediaSource> {
         // Load media source info
         val playSessionId: String
@@ -92,7 +93,7 @@ class MediaSourceResolver(private val apiClient: ApiClient) {
                 playSessionId = playSessionId,
                 liveStreamId = mediaSourceInfo.liveStreamId,
                 maxStreamingBitrate = maxStreamingBitrate,
-                playbackDetails = PlaybackDetails(startTime, audioStreamIndex, subtitleStreamIndex),
+                playbackDetails = PlaybackDetails(startTime, audioStreamIndex, subtitleStreamIndex, isDiscTitle),
             )
             Result.success(source)
         } catch (e: IllegalArgumentException) {

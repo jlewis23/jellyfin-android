@@ -3,6 +3,7 @@ package org.jellyfin.mobile.player.interaction
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -24,6 +25,10 @@ data class PlayOptions(
     val audioStreamIndex: Int?,
     val subtitleStreamIndex: Int?,
     val playFromDownloads: Boolean?,
+    /**
+     * Whether the menu of a disc image started this, see `playDiscTitle` in ExoPlayerPlugin.js
+     */
+    val isDiscTitle: Boolean = false,
 ) : Parcelable {
     companion object {
         fun fromJson(json: String): PlayOptions? = try {
@@ -36,6 +41,7 @@ data class PlayOptions(
                 audioStreamIndex = jsonObject["audioStreamIndex"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
                 subtitleStreamIndex = jsonObject["subtitleStreamIndex"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
                 playFromDownloads = false,
+                isDiscTitle = jsonObject["isDiscTitle"]?.jsonPrimitive?.booleanOrNull ?: false,
             )
         } catch (e: Exception) {
             Timber.e(e, "Failed to parse playback options: %s", json)

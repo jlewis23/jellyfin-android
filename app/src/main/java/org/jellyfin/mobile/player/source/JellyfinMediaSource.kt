@@ -12,17 +12,26 @@ import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.extensions.ticks
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import java.util.UUID
 import kotlin.time.Duration
 
 sealed class JellyfinMediaSource(
     val itemId: UUID,
-    val item: BaseItemDto?,
+    item: BaseItemDto?,
     val sourceInfo: MediaSourceInfo,
     val playSessionId: String,
     playbackDetails: PlaybackDetails?,
 ) {
     val id: String = requireNotNull(sourceInfo.id) { "Media source has no id" }
+
+    /**
+     * @see PlaybackDetails.isOtherDiscTitle
+     */
+    val isOtherDiscTitle: Boolean = playbackDetails?.isOtherDiscTitle(itemId, id) == true
+
+    // The chapters of a disc's item are those of its main title
+    val item: BaseItemDto? = if (isOtherDiscTitle) item?.copy(chapters = null) else item
 
     abstract val playMethod: PlayMethod
 
@@ -196,4 +205,16 @@ data class PlaybackDetails(
     val startTime: Duration?,
     val audioStreamIndex: Int?,
     val subtitleStreamIndex: Int?,
-)
+    val isDiscTitle: Boolean = false,
+) {
+    /**
+     * Check for the titles of a disc image other than its main one, such as bonus videos.
+     * They play as the same item, but its chapters, media segments and play state are those of the main title.
+     *
+     * Only the main title has the id of the item. The versions of a movie have ids of their own as well,
+     * so the id alone is not enough to tell.
+     */
+    fun isOtherDiscTitle(itemId: UUID, mediaSourceId: String): Boolean {
+        return isDiscTitle && mediaSourceId.toUUIDOrNull() != itemId
+    }
+}
