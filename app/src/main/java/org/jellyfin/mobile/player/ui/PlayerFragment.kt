@@ -76,6 +76,11 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
     private val fullscreenSwitcher: ImageButton get() = playerControlsBinding.fullscreenSwitcher
     private var playerMenus: PlayerMenus? = null
 
+    /**
+     * Whether Android has ended the app since the player was opened. The webapp has started over then.
+     */
+    private var isRestored = false
+
     private lateinit var playerFullscreenHelper: PlayerFullscreenHelper
     lateinit var playerLockScreenHelper: PlayerLockScreenHelper
     lateinit var playerGestureHelper: PlayerGestureHelper
@@ -98,6 +103,7 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isRestored = savedInstanceState != null
 
         val window = requireActivity().window
         playerFullscreenHelper = PlayerFullscreenHelper(window)
@@ -453,7 +459,8 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
         val playOptions = requireArguments().getParcelableCompat<PlayOptions>(Constants.EXTRA_MEDIA_PLAY_OPTIONS)
         with(requireActivity()) {
             // The menu of a disc comes back after its titles and fills the screen, too. Turning it in between would only flicker.
-            if (playOptions?.isDiscTitle != true) {
+            // It is gone if the app was ended meanwhile.
+            if (playOptions?.isDiscTitle != true || isRestored) {
                 // Reset screen orientation
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 playerFullscreenHelper.disableFullscreen()
