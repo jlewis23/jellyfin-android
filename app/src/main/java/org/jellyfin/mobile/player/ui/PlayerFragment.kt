@@ -83,6 +83,9 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
     private val currentVideoStream: MediaStream?
         get() = viewModel.mediaSourceOrNull?.selectedVideoStream
 
+    private val isInPictureInPictureMode: Boolean
+        get() = AndroidVersion.isAtLeastN && requireActivity().isInPictureInPictureMode
+
     /**
      * Listener that watches the current device orientation.
      * It makes sure that the orientation sensor can still be used (if enabled)
@@ -102,8 +105,8 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
         // Observe ViewModel
         viewModel.player.observe(this) { player ->
             playerView.player = player
-            // Automatically close fragment, unless we're in PiP mode
-            if (player == null && !(AndroidVersion.isAtLeastN && requireActivity().isInPictureInPictureMode)) {
+            // Automatically close fragment, unless we're in PiP mode. Discs go on there, too, for example from a logo to the movie.
+            if (player == null && (!isInPictureInPictureMode || viewModel.queueManager.isDiscTitle)) {
                 parentFragmentManager.popBackStack()
             }
         }
@@ -213,6 +216,9 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
 
         // Disable controller animations
         playerView.setControllerAnimationEnabled(false)
+
+        // The next title of a disc can start in PiP mode
+        playerView.useController = !isInPictureInPictureMode
 
         if (appPreferences.exoPlayerDirectPlayAss) {
             playerView.subtitleView?.apply {
