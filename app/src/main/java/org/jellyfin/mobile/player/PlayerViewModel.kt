@@ -394,6 +394,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 playStateApi.reportPlaybackStart(
                     PlaybackStartInfo(
                         itemId = mediaSource.itemId,
+                        mediaSourceId = mediaSource.id,
                         playMethod = mediaSource.playMethod,
                         playSessionId = mediaSource.playSessionId,
                         liveStreamId = mediaSource.liveStreamId,
@@ -452,6 +453,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     playStateApi.reportPlaybackProgress(
                         PlaybackProgressInfo(
                             itemId = mediaSource.itemId,
+                            mediaSourceId = mediaSource.id,
                             playMethod = mediaSource.playMethod,
                             playSessionId = mediaSource.playSessionId,
                             liveStreamId = mediaSource.liveStreamId,
@@ -490,6 +492,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     playStateApi.reportPlaybackStopped(
                         PlaybackStopInfo(
                             itemId = mediaSource.itemId,
+                            mediaSourceId = mediaSource.id,
                             positionTicks = lastPositionTicks,
                             playSessionId = mediaSource.playSessionId,
                             liveStreamId = mediaSource.liveStreamId,
