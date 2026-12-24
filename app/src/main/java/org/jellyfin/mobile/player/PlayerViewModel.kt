@@ -67,6 +67,7 @@ import org.jellyfin.mobile.utils.logTracks
 import org.jellyfin.mobile.utils.seekToOffset
 import org.jellyfin.mobile.utils.setPlaybackState
 import org.jellyfin.mobile.utils.toMediaMetadata
+import org.jellyfin.mobile.webapp.WebappFunctionChannel
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.displayPreferencesApi
@@ -139,6 +140,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private val initialTracksSelected = AtomicBoolean(false)
     private var fallbackPreferExtensionRenderers = false
     private var playSpeed = 1f
+
+    /**
+     * The position of the last stop report, or null if nothing was played
+     */
+    private var stopPositionTicks: Long? = null
 
     private var progressUpdateJob: Job? = null
     private var chapterMarkingUpdateJob: Job? = null
@@ -394,6 +400,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 playStateApi.reportPlaybackStart(
                     PlaybackStartInfo(
                         itemId = mediaSource.itemId,
+                        mediaSourceId = mediaSource.id,
                         playMethod = mediaSource.playMethod,
                         playSessionId = mediaSource.playSessionId,
                         liveStreamId = mediaSource.liveStreamId,
@@ -452,6 +459,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     playStateApi.reportPlaybackProgress(
                         PlaybackProgressInfo(
                             itemId = mediaSource.itemId,
+                            mediaSourceId = mediaSource.id,
                             playMethod = mediaSource.playMethod,
                             playSessionId = mediaSource.playSessionId,
                             liveStreamId = mediaSource.liveStreamId,
@@ -481,6 +489,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             hasFinished -> mediaSource.runTime.inWholeTicks
             else -> player.currentPosition.milliseconds.inWholeTicks
         }
+        stopPositionTicks = lastPositionTicks
 
         // viewModelScope may already be cancelled at this point, so we need to fallback
         CoroutineScope(Dispatchers.Main).launch {
@@ -490,6 +499,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     playStateApi.reportPlaybackStopped(
                         PlaybackStopInfo(
                             itemId = mediaSource.itemId,
+                            mediaSourceId = mediaSource.id,
                             positionTicks = lastPositionTicks,
                             playSessionId = mediaSource.playSessionId,
                             liveStreamId = mediaSource.liveStreamId,
@@ -498,8 +508,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     )
                 }
 
-                // Mark video as watched if playback finished
-                if (hasFinished) {
+                // Mark video as watched if playback finished, but not a movie because of a bonus video on its disc
+                if (hasFinished && !mediaSource.isOtherDiscTitle) {
                     withContext(Dispatchers.IO) {
                         playStateApi.markPlayedItem(itemId = mediaSource.itemId)
                     }
@@ -528,7 +538,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         askToSkipMediaSegments = emptyList()
 
         viewModelScope.launch {
-            if (jellyfinMediaSource.item != null) {
+            // The segments of a disc's item are those of its main title
+            if (jellyfinMediaSource.item != null && !jellyfinMediaSource.isOtherDiscTitle) {
                 val mediaSegments = mediaSegmentRepository.getSegmentsForItem(jellyfinMediaSource.item)
                 val newAskToSkipMediaSegments = mutableListOf<MediaSegmentDto>()
 
@@ -808,6 +819,21 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         reportPlaybackStop()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(lifecycleObserver)
         releasePlayer()
+        if (queueManager.isDiscTitle) notifyDiscTitleClosed()
+    }
+
+    /**
+     * Let the webapp return to the menu of the disc, also if the title couldn't be played
+     */
+    private fun notifyDiscTitleClosed() {
+        // Local copies, so that this view model can be freed even if the call has to wait for the webapp
+        val webappFunctionChannel: WebappFunctionChannel = get()
+        val positionTicks = stopPositionTicks
+
+        // viewModelScope may already be cancelled at this point, so we need to fallback
+        CoroutineScope(Dispatchers.Main).launch {
+            webappFunctionChannel.notifyPlayerClosed(positionTicks)
+        }
     }
 
     fun setPlayerMenuHelper(menuHelper: PlayerMenuHelper) {

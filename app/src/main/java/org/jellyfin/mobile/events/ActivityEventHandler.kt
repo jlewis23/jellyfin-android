@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withStarted
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -64,7 +65,12 @@ class ActivityEventHandler(
                     putParcelable(Constants.EXTRA_MEDIA_PLAY_OPTIONS, event.playOptions)
                     putParcelable(Constants.EXTRA_WEB_PREFERENCES, event.preferences)
                 }
-                supportFragmentManager.addFragment<PlayerFragment>(args)
+                // A disc's menu can start a title while the app is in the background, where adding a fragment fails
+                lifecycleScope.launch {
+                    lifecycle.withStarted {
+                        supportFragmentManager.addFragment<PlayerFragment>(args)
+                    }
+                }
             }
             is ActivityEvent.OpenUrl -> {
                 try {

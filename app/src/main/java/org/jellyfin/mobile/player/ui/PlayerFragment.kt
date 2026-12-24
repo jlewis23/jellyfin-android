@@ -76,12 +76,20 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
     private val fullscreenSwitcher: ImageButton get() = playerControlsBinding.fullscreenSwitcher
     private var playerMenus: PlayerMenus? = null
 
+    /**
+     * Whether Android has ended the app since the player was opened. The webapp has started over then.
+     */
+    private var isRestored = false
+
     private lateinit var playerFullscreenHelper: PlayerFullscreenHelper
     lateinit var playerLockScreenHelper: PlayerLockScreenHelper
     lateinit var playerGestureHelper: PlayerGestureHelper
 
     private val currentVideoStream: MediaStream?
         get() = viewModel.mediaSourceOrNull?.selectedVideoStream
+
+    private val isInPictureInPictureMode: Boolean
+        get() = AndroidVersion.isAtLeastN && requireActivity().isInPictureInPictureMode
 
     /**
      * Listener that watches the current device orientation.
@@ -95,6 +103,7 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isRestored = savedInstanceState != null
 
         val window = requireActivity().window
         playerFullscreenHelper = PlayerFullscreenHelper(window)
@@ -102,8 +111,8 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
         // Observe ViewModel
         viewModel.player.observe(this) { player ->
             playerView.player = player
-            // Automatically close fragment, unless we're in PiP mode
-            if (player == null && !(AndroidVersion.isAtLeastN && requireActivity().isInPictureInPictureMode)) {
+            // Automatically close fragment, unless we're in PiP mode. Discs go on there, too, for example from a logo to the movie.
+            if (player == null && (!isInPictureInPictureMode || viewModel.queueManager.isDiscTitle)) {
                 parentFragmentManager.popBackStack()
             }
         }
@@ -213,6 +222,9 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
 
         // Disable controller animations
         playerView.setControllerAnimationEnabled(false)
+
+        // The next title of a disc can start in PiP mode
+        playerView.useController = !isInPictureInPictureMode
 
         if (appPreferences.exoPlayerDirectPlayAss) {
             playerView.subtitleView?.apply {
@@ -444,10 +456,15 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
 
     override fun onDestroy() {
         super.onDestroy()
+        val playOptions = requireArguments().getParcelableCompat<PlayOptions>(Constants.EXTRA_MEDIA_PLAY_OPTIONS)
         with(requireActivity()) {
-            // Reset screen orientation
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            playerFullscreenHelper.disableFullscreen()
+            // The menu of a disc comes back after its titles and fills the screen, too. Turning it in between would only flicker.
+            // It is gone if the app was ended meanwhile.
+            if (playOptions?.isDiscTitle != true || isRestored) {
+                // Reset screen orientation
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                playerFullscreenHelper.disableFullscreen()
+            }
             // Reset screen brightness
             window.brightness = BRIGHTNESS_OVERRIDE_NONE
         }

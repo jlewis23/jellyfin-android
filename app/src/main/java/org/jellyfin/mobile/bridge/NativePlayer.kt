@@ -23,12 +23,16 @@ class NativePlayer(
     @JavascriptInterface
     fun isEnabled() = appPreferences.videoPlayerType == VideoPlayerType.EXO_PLAYER
 
+    /**
+     * @return false if the options are invalid and no player opens
+     */
     @JavascriptInterface
-    fun loadPlayer(playOptionsRaw: String, preferencesRaw: String) {
-        val playOptions = PlayOptions.fromJson(playOptionsRaw) ?: return
+    fun loadPlayer(playOptionsRaw: String, preferencesRaw: String): Boolean {
+        val playOptions = PlayOptions.fromJson(playOptionsRaw) ?: return false
         val preferences = Json.decodeFromString<PlayerWebPreferences>(preferencesRaw)
 
         activityEventHandler.emit(ActivityEvent.LaunchNativePlayer(playOptions, preferences))
+        return true
     }
 
     @JavascriptInterface

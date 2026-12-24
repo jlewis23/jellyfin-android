@@ -73,6 +73,8 @@ fun WebSettings.applyDefault() {
     javaScriptEnabled = true
     domStorageEnabled = true
     setSupportMultipleWindows(true)
+    // Videos can follow others without a tap, such as a movie after the logo before it, or the menu of a disc after a title
+    mediaPlaybackRequiresUserGesture = false
 }
 
 /**

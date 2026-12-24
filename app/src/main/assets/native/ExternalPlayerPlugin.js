@@ -34,8 +34,10 @@ export class ExternalPlayerPlugin {
     }
 
     canPlayItem(item, playOptions) {
+        // External apps get the whole disc image, so they can't play a title that the disc's menu picked
         return this._externalPlayer.isEnabled() &&
             playOptions.fullscreen &&
+            !playOptions.isDiscTitle &&
             !this.playbackManager.syncPlayEnabled;
     }
 
